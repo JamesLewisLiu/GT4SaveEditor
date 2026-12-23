@@ -4,6 +4,21 @@ Save Editor for Gran Turismo 4. Allows progress editing, car editing, hybridding
 
 Decrypts and encrypts the countless layers of save encryptions. Only took 18 years.
 
+## Supported saves
+
+Open or drop an extracted save directory containing the game data file and `garage`. Back up the original directory first. The title shows the detected disc. **Save** keeps that disc's filename; **Save To Another Region** writes a converted copy.
+
+| Retail disc | Game data filename |
+| --- | --- |
+| Asia (Traditional Chinese) | `BISCAJ-30007GAMEDATA` |
+| Mainland China (Simplified Chinese) | `BCSCCS-60002GAMEDATA` |
+| Japan | `BISCPS-17001GAMEDATA` |
+| Korea | `BKSCKA-30001GAMEDATA` |
+| Europe | `BESCES-51719GAMEDATA` |
+| USA | `BASCUS-97328GAMEDATA` |
+
+The US and Japanese GT4 Online test versions are also supported. The Japanese retail and Online editions use different car databases. Regional conversion does not replace cars unavailable in the target version.
+
 ## Features & Roadmap
 
 - [x] Decrypting/Encrypting

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,7 +18,6 @@ using Ookii.Dialogs.Wpf;
 
 using PDTools.SaveFile.GT4;
 using GT4SaveEditor.Database;
-using Humanizer;
 using System.Collections.ObjectModel;
 using PDTools.SaveFile.GT4.UserProfile;
 
@@ -40,7 +38,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private UsedCarDatabase _usedCarDb { get; set; } = new();
-    private GT4Database _gt4Database { get; set; } = new();
+    private GT4Database _gt4Database;
     private EventDatabase _eventDb { get; set; } = new();
     public PresentCarDatabase _presentCarDb { get; set; } = new();
     public PresentCourseDatabase _presentCourseDb { get; set; } = new();
@@ -64,16 +62,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _presentCourseDb.Load("Resources/PresentCourseList.txt");
 
 
-        foreach (var en in Enum.GetValues(typeof(GT4SaveType)))
+        foreach (var region in SaveRegion.All.Values)
         {
-            if ((GT4SaveType)en == GT4SaveType.Unknown)
-                continue;
-
-            MenuItem_SaveToAnotherRegion.Items.Add(new MenuItem()
+            MenuItem_SaveToAnotherRegion.Items.Add(new MenuItem
             {
-                Header = $"_{((GT4SaveType)en).Humanize()}"
+                Header = $"_{region.DisplayName}",
+                Tag = region
             });
-
         }
     }
 
@@ -84,15 +79,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         vistaOpenFileDialog.UseDescriptionForTitle = true;
         if (vistaOpenFileDialog.ShowDialog() == true)
         {
-            try
-            {
-                Save = GT4Save.Load(vistaOpenFileDialog.SelectedPath);
-                OnSaveLoaded();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Failed to load the save: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+            OpenSave(vistaOpenFileDialog.SelectedPath);
         }
     }
 
@@ -118,10 +105,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void MenuItem_SaveToAnotherRegion_Click(object sender, RoutedEventArgs e)
     {
-        int idx = MenuItem_SaveToAnotherRegion.Items.IndexOf(e.OriginalSource);
-        GT4SaveType type = (GT4SaveType)(idx + 1);
+        if (e.OriginalSource is not MenuItem { Tag: SaveRegion region })
+            return;
 
-        if (type == Save.Type)
+        string gameDataname = region.GameDataName;
+        if (gameDataname == Save.GameDataName)
         {
             MessageBox.Show($"This save is already from that region.", "Hmm", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
@@ -135,15 +123,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
-        if ((GT4Save.IsGT4Online(type) != GT4Save.IsGT4Online(Save.Type)))
+        if (GT4Save.IsGT4Online(region.Type) != GT4Save.IsGT4Online(Save.Type))
         {
             if (MessageBox.Show($"You are trying to convert from/to GT4<->GT4O.\n" +
                 $"Since the garage file cannot be decrypted correctly (thank PS2 floats), all car data (tuning) will need to be deleted from the new save.\n\nProceed?", "Hmm",
                 MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes)
                 return;
         }
-
-        string gameDataname = GT4Save.GameDataRegionNames.FirstOrDefault(x => x.Value == type).Key;
 
         VistaFolderBrowserDialog vistaOpenFileDialog = new VistaFolderBrowserDialog();
         vistaOpenFileDialog.Description = $"Select an extracted memory card directory (or an existing save '{gameDataname}' directory) to save to";
@@ -171,10 +157,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                         Directory.CreateDirectory(dir);
                 }
 
-                var newSave = new GT4Save();
-                Save.CopyTo(newSave);
-                newSave.ConvertToType(type);
-                newSave.SaveToDirectory(dir);
+                region.ConvertFrom(Save).SaveToDirectory(dir);
 
                 MessageBox.Show($"Successfully saved to {dir}.", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -331,54 +314,49 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void OnSaveLoaded()
+    private void OpenSave(string directory)
     {
-        switch (Save.Type)
+        try
         {
-            case GT4SaveType.Unknown:
-                break;
-            case GT4SaveType.GT4_EU:
-                _usedCarDb.LoadList("Resources/UsedCarLineups/GT4_EU_UCD.txt");
-                _gt4Database.CreateConnection("Resources/Databases/GT4_EU2560.sqlite");
-                break;
-            case GT4SaveType.GT4_US:
-                _usedCarDb.LoadList("Resources/UsedCarLineups/GT4_US_UCD.txt");
-                _gt4Database.CreateConnection("Resources/Databases/GT4_US2560.sqlite");
-                break;
-            case GT4SaveType.GT4O_JP:
-                _usedCarDb.LoadList("Resources/UsedCarLineups/GT4_JP_UCD.txt");
-                _gt4Database.CreateConnection("Resources/Databases/GT4_JP2560.sqlite");
-                break;
-            case GT4SaveType.GT4_KR:
-                _usedCarDb.LoadList("Resources/UsedCarLineups/GT4_KR_UCD.txt");
-                _gt4Database.CreateConnection("Resources/Databases/GT4_KR2560.sqlite");
-                break;
-            // GT4O
-            case GT4SaveType.GT4O_US:
-                _usedCarDb.LoadList("Resources/UsedCarLineups/GT4_US_UCD.txt");
-                _gt4Database.CreateConnection("Resources/Databases/GT4_PREMIUM_US2560.sqlite");
-                break;
-            case GT4SaveType.GT4_JP:
-                _usedCarDb.LoadList("Resources/UsedCarLineups/GT4_JP_UCD.txt");
-                _gt4Database.CreateConnection("Resources/Databases/GT4_PREMIUM_JP2560.sqlite");
-                break;
+            var save = GT4Save.Load(directory);
+            var region = SaveRegion.All[save.GameDataName];
 
-            default:
-                break;
+            // Resolve the resources before publishing the save to the bound controls.
+            var lineup = _usedCarDb;
+            if (lineup.Region != region.LineupPath)
+            {
+                lineup = new UsedCarDatabase();
+                lineup.LoadList(region.LineupPath);
+            }
+
+            if (_gt4Database?.FileName != region.DatabasePath)
+            {
+                var database = new GT4Database(region.DatabasePath);
+                _gt4Database?.Dispose();
+                _gt4Database = database;
+            }
+
+            _usedCarDb = lineup;
+            _eventDb.LoadEventIndices(save.Type, _gt4Database);
+            Array.Fill(_profileTabNeedPopulate, true);
+            tabControl_Profile.SelectedIndex = 0;
+            Save = save;
+
+            MainTabControl.IsEnabled = true;
+            MenuItem_Save.IsEnabled = true;
+            MenuItem_SaveToAnotherRegion.IsEnabled = true;
+            UpdateTitle();
         }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Failed to load the save: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
-        for (var i = 0; i < _profileTabNeedPopulate.Length; i++)
-            _profileTabNeedPopulate[i] = true;
-
-        _eventDb.LoadEventIndices(Save.Type, _gt4Database);
-
-        MainTabControl.IsEnabled = true;
-        MenuItem_Save.IsEnabled = true;
-        MenuItem_SaveToAnotherRegion.IsEnabled = true;
-
-        UpdateTitle();
-
-        tabControl_Profile.SelectedIndex = 0;
+    protected override void OnClosed(EventArgs e)
+    {
+        _gt4Database?.Dispose();
+        base.OnClosed(e);
     }
 
     public event PropertyChangedEventHandler PropertyChanged;
@@ -446,18 +424,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Save != null)
         {
             
-            this.Title += $" | {Save.Type.Humanize()} | " +
+            this.Title += $" | {SaveRegion.All[Save.GameDataName].DisplayName} | " +
                 $"{Save.GameData.Profile.UserName} / Cr. {Save.GarageFile.Money} / ";
 
-            if (_gt4Database.Connected)
+            if (Save.GameData.Profile.Garage.RidingCarIndex == -1)
+                this.Title += "Current Car: None / ";
+            else
             {
-                if (Save.GameData.Profile.Garage.RidingCarIndex == -1)
-                    this.Title += "Current Car: None / ";
-                else
-                {
-                    GarageScratchUnit car = Save.GameData.Profile.Garage.Cars[Save.GameData.Profile.Garage.RidingCarIndex];
-                    this.Title += $"Current Car: {_gt4Database.GetCarNameByCode(car.CarCode.Code)} / ";
-                }
+                GarageScratchUnit car = Save.GameData.Profile.Garage.Cars[Save.GameData.Profile.Garage.RidingCarIndex];
+                this.Title += $"Current Car: {_gt4Database.GetCarNameByCode(car.CarCode.Code)} / ";
             }
 
             this.Title += $"{Save.GameData.Profile.Garage.GetCarCount()} Car(s)";
@@ -471,8 +446,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (strArray.Length == 1 && Directory.Exists(strArray[0]))
             {
-                Save = GT4Save.Load(strArray[0]);
-                OnSaveLoaded();
+                OpenSave(strArray[0]);
             }
         }
     }

@@ -8,18 +8,15 @@ using System.IO;
 
 namespace GT4SaveEditor.Database
 {
-    public class GT4Database
+    public class GT4Database : IDisposable
     {
-        private SQLiteConnection _sConn;
-        public string FileName { get; set; }
-
-        public bool Connected { get; set; }
+        private readonly SQLiteConnection _sConn;
+        public string FileName { get; }
 
         private Dictionary<int, CachedCar> _cachedCarsByCode = [];
         private Dictionary<string, CachedCar> _cachedCarsByLabel = [];
         private Dictionary<(int, int), uint> _cachedVariationColors = [];
 
-        private Dictionary<int, CachedRace> _cachedRacesByCode = [];
         private Dictionary<string, CachedRace> _cachedRacesByLabel = [];
 
         private Dictionary<int, string> _cachedCourseLabels = [];
@@ -35,154 +32,83 @@ namespace GT4SaveEditor.Database
         {
             public int RowId { get; set; }
             public int CourseId { get; set; }
-            public string RaceMode { get; set; }
         }
 
 
-        public GT4Database()
+        public GT4Database(string fileName)
         {
-
-        }
-
-
-        public bool CreateConnection(string fileName)
-        {
-            if (fileName == FileName)
-                return true; // Already loaded
-
             FileName = fileName;
-            _sConn = new SQLiteConnection($"Data Source={fileName};Version=3;New=False;Compress=True;");
-
+            _sConn = new SQLiteConnection($"Data Source={fileName};Version=3;Read Only=True;FailIfMissing=True;");
             try
             {
                 _sConn.Open();
                 CacheDbCarInfo();
-                Connected = true;
             }
-            catch (Exception e)
+            catch
             {
-                Connected = false;
-                return false;
+                Dispose();
+                throw;
             }
-
-            return true;
         }
+
+        public void Dispose() => _sConn.Dispose();
 
         private void CacheDbCarInfo()
         {
-            if (_cachedCarsByLabel.Count == 0)
+            // Some dealership labels have a name but no selectable GENERIC_CAR row.
+            using (var cars = ExecuteQuery(@"SELECT g.RowId, n.Label, n.Name, v.VariationID
+                FROM CAR_NAME_american n
+                LEFT JOIN GENERIC_CAR g ON g.Label = n.Label
+                LEFT JOIN CAR_VARIATION_american v ON v.Label = n.Label"))
             {
-                var res = ExecuteQuery($"SELECT RowId, Label FROM GENERIC_CAR");
-                if (res.HasRows)
+                while (cars.Read())
                 {
-                    while (res.Read())
+                    var car = new CachedCar { Label = cars.GetString(1), Name = cars.GetString(2) };
+                    _cachedCarsByLabel.Add(car.Label, car);
+                    if (cars.IsDBNull(0))
+                        continue;
+
+                    _cachedCarsByCode.Add(cars.GetInt32(0), car);
+                    if (!cars.IsDBNull(3))
                     {
-                        int dbCode = res.GetInt32(0);
-                        string label = res.GetString(1);
-                        var cachedCar = new CachedCar() { Label = label };
-                        _cachedCarsByCode.TryAdd(dbCode, cachedCar);
-                        _cachedCarsByLabel.TryAdd(label, cachedCar);
-
-                    }
-                }
-
-                res = ExecuteQuery($"SELECT RowId, Name FROM CAR_NAME_american");
-                if (res.HasRows)
-                {
-                    while (res.Read())
-                    {
-                        int dbCode = res.GetInt32(0);
-                        string carName = res.GetString(1);
-                        _cachedCarsByCode[dbCode].Name = carName;
-                    }
-                }
-
-                res = ExecuteQuery($"SELECT Label, VariationID FROM CAR_VARIATION_american");
-                if (res.HasRows)
-                {
-                    while (res.Read())
-                    {
-                        string label = res.GetString(0);
-                        string variationIdStr = res.GetString(1);
-                        string[] spl = variationIdStr.Split(':');
-                        if (spl.Length != 2 || !int.TryParse(spl[1], out int variationRowId))
-                            continue;
-
-                        _cachedCarsByLabel[label].VariationID = variationRowId;
+                        var parts = cars.GetString(3).Split(':');
+                        if (parts.Length == 2 && int.TryParse(parts[1], out int variationId))
+                            car.VariationID = variationId;
                     }
                 }
             }
 
-            if (_cachedVariationColors.Count == 0)
+            using (var colors = ExecuteQuery("SELECT RowId, VarOrder, ColorChip0 FROM VARIATIONamerican"))
             {
-                var res = ExecuteQuery($"SELECT RowId, VarOrder, ColorChip0 FROM VARIATIONamerican");
-                if (res.HasRows)
+                while (colors.Read())
+                    _cachedVariationColors.Add((colors.GetInt32(0), colors.GetInt32(1)), (uint)colors.GetInt32(2));
+            }
+
+            using (var races = ExecuteQuery("SELECT Label, _rowid_, CourseID FROM RACE"))
+            {
+                while (races.Read())
                 {
-                    while (res.Read())
+                    _cachedRacesByLabel.Add(races.GetString(0), new CachedRace
                     {
-                        int variationId = res.GetInt32(0);
-                        int varOrder = res.GetInt32(1);
-                        uint color = (uint)res.GetInt32(2);
-                        _cachedVariationColors.Add((variationId, varOrder), color);
-                    }
+                        RowId = races.GetInt32(1),
+                        CourseId = int.Parse(races.GetString(2).Split(':')[1])
+                    });
                 }
             }
 
-            if (_cachedRacesByLabel.Count == 0)
-            {
-                var res = ExecuteQuery($"SELECT Label, _rowid_, CourseID, RaceMode FROM RACE");
-                if (res.HasRows)
-                {
-                    while (res.Read())
-                    {
-                        string label = res.GetString(0);
-                        int rowId = res.GetInt32(1);
-                        string courseIdStr = res.GetString(2);
-                        int courseId = int.Parse(courseIdStr.Split(':')[1]);
-                        string raceMode = res.GetString(3);
-
-                        var cachedRace = new CachedRace()
-                        {
-                            RowId = rowId,
-                            CourseId = courseId,
-                            RaceMode = raceMode
-                        };
-
-                        _cachedRacesByCode.TryAdd(rowId, cachedRace);
-                        _cachedRacesByLabel.Add(label, cachedRace);
-                    }
-                }
-            }
-
-            if (_cachedCourseLabels.Count == 0)
-            {
-                var res = ExecuteQuery($"SELECT RowId, Label FROM COURSE");
-                if (res.HasRows)
-                {
-                    while (res.Read())
-                    {
-                        int rowId = res.GetInt32(0);
-                        string label = res.GetString(1);
-                        _cachedCourseLabels.Add(rowId, label);
-                    }
-                }
-            }
+            using var courses = ExecuteQuery("SELECT RowId, Label FROM COURSE");
+            while (courses.Read())
+                _cachedCourseLabels.Add(courses.GetInt32(0), courses.GetString(1));
         }
 
-        public string GetCarNameByLabel(string label)
-        {
-            var res = ExecuteQuery($"SELECT Name FROM CAR_NAME_american WHERE Label = \"{label}\"");
-            res.Read();
+        public string GetCarNameByLabel(string label) => _cachedCarsByLabel[label].Name;
 
-            return res.GetString(0);
-        }
-
-        public (int RowID, int CourseID, string RaceMode) GetRaceRowIndexByLabel(string label)
+        public (int RowID, int CourseID) GetRaceRowIndexByLabel(string label)
         {
-            if (_cachedRacesByLabel.TryGetValue(label, out CachedRace cachedRace))
-                return (cachedRace.RowId, cachedRace.CourseId, cachedRace.RaceMode);
-            else
-                return (-1, -1, "Unknown");
+            if (!_cachedRacesByLabel.TryGetValue(label, out CachedRace race))
+                throw new InvalidDataException($"Race '{label}' not found in {FileName}.");
+
+            return (race.RowId, race.CourseId);
         }
 
         public string GetCourseLabelByID(int id)
@@ -207,8 +133,6 @@ namespace GT4SaveEditor.Database
 
         public int? GetVariationIdFromCarLabel(string label)
         {
-            CacheDbCarInfo();
-
             if (_cachedCarsByLabel.TryGetValue(label, out CachedCar cachedCar))
                 return cachedCar.VariationID;
 
@@ -244,8 +168,7 @@ namespace GT4SaveEditor.Database
 
         public List<(int ID, string Label, string Name)> GetAllCarLabel_Code_Name()
         {
-            var res = ExecuteQuery($"SELECT g.RowId, g.Label, cn.Name FROM GENERIC_CAR g JOIN CAR_NAME_american cn ON g.RowId = cn.RowId ORDER BY cn.Name");
-            res.Read();
+            using var res = ExecuteQuery("SELECT g.RowId, g.Label, cn.Name FROM GENERIC_CAR g JOIN CAR_NAME_american cn ON g.Label = cn.Label ORDER BY cn.Name");
 
             List<(int ID, string Label, string Name)> strs = new();
             while (res.Read())

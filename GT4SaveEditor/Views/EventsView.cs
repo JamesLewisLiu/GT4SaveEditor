@@ -32,10 +32,8 @@ namespace GT4SaveEditor
     {
         private void InitEventListing()
         {
-            foreach (EventCategory category in _eventDb.Categories)
-            {
-                lb_Categories.Items.Add(category);
-            }
+            lb_Categories.ItemsSource = _eventDb.Categories;
+            lb_Categories.SelectedIndex = -1;
 
             PopulateEventsFromCategory(_eventDb.Categories[0]);
 
@@ -59,8 +57,8 @@ namespace GT4SaveEditor
         #region Listbox Selection Changed
         private void lb_Categories_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            EventCategory selectedCategory = (EventCategory)lb_Categories.SelectedItem;
-            PopulateEventsFromCategory(selectedCategory);
+            if (lb_Categories.SelectedItem is EventCategory selectedCategory)
+                PopulateEventsFromCategory(selectedCategory);
         }
 
         private void lb_Events_SelectionChanged(object sender, SelectionChangedEventArgs e)

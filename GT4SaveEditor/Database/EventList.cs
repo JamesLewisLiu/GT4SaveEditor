@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.IO;
 
+using PDTools.Enums.PS2;
 using PDTools.SaveFile.GT4;
 
 namespace GT4SaveEditor.Database
@@ -40,39 +41,23 @@ namespace GT4SaveEditor.Database
 
         public void LoadEventIndices(GT4SaveType type, GT4Database database)
         {
+            string prefix = type switch
+            {
+                GT4SaveType.GT4_EU => "uk",
+                GT4SaveType.GT4_US or GT4SaveType.GT4O_US => "us",
+                GT4SaveType.GT4_JP or GT4SaveType.GT4O_JP => "jp",
+                GT4SaveType.GT4_KR => "kr",
+                _ => throw new ArgumentOutOfRangeException(nameof(type))
+            };
+
             foreach (EventCategory category in Categories)
             {
                 foreach (GameEvent @event in category.Events)
                 {
-                    string label = @event.Label;
-
-                    // Licenses/Missions have a region prefix
-                    if (label.StartsWith("l0c") || label.StartsWith("l0m") || 
-                        label.StartsWith("l0b") || label.StartsWith("l0a") || label.StartsWith("lib") || label.StartsWith("lia") || label.StartsWith("l0s"))
-                    {
-                        switch (type)
-                        {
-                            case GT4SaveType.GT4_EU:
-                                label = "uk" + label;
-                                break;
-                            case GT4SaveType.GT4_US:
-                            case GT4SaveType.GT4O_US:
-                                label = "us" + label;
-                                break;
-                            case GT4SaveType.GT4_JP:
-                            case GT4SaveType.GT4O_JP:
-                                label = "jp" + label;
-                                break;
-                            case GT4SaveType.GT4_KR:
-                                label = "kr" + label;
-                                break;
-                        }
-                    }
-
-                    (int RowID, int CourseID, string GameMode) @eventData = database.GetRaceRowIndexByLabel(label);
-                    @event.DbIndex = eventData.RowID;
-                    @event.CourseLabel = database.GetCourseLabelByID(eventData.CourseID);
-                    @event.GameMode = eventData.GameMode;
+                    string label = @event.GameMode == EventType.Event ? @event.Label : prefix + @event.Label;
+                    var (rowId, courseId) = database.GetRaceRowIndexByLabel(label);
+                    @event.DbIndex = rowId;
+                    @event.CourseLabel = database.GetCourseLabelByID(courseId);
                 }
             }
         }
@@ -93,20 +78,18 @@ namespace GT4SaveEditor.Database
     public class GameEvent
     {
         public string CourseLabel { get; set; }
-        public string GameMode { get; set; }
         public string Label { get; set; }
         public int DbIndex { get; set; }
 
-        public override string ToString()
+        // The bundled RACE tables don't store RaceMode. The unprefixed event label
+        // identifies both the display category and whether to add a regional prefix.
+        public EventType GameMode => Label.AsSpan(0, 3) switch
         {
-            if (GameMode == "RACE_MODE_SINGLE")
-                return $"Event ({CourseLabel})";
-            else if (GameMode == "RACE_MODE_MISSION")
-                return $"Mission ({CourseLabel})";
-            else if (GameMode == "RACE_MODE_LICENSE")
-                return $"License ({CourseLabel})";
+            "l0m" => EventType.Mission,
+            "l0c" or "l0b" or "l0a" or "lib" or "lia" or "l0s" => EventType.License,
+            _ => EventType.Event
+        };
 
-            return "";
-        }
+        public override string ToString() => $"{GameMode} ({CourseLabel})";
     }
 }
