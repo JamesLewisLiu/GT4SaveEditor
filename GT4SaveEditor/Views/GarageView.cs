@@ -24,6 +24,7 @@ using PDTools.Structures;
 using PDTools.Enums.PS2;
 
 using GT4SaveEditor.ViewModels;
+using GT4SaveEditor.Garage;
 
 namespace GT4SaveEditor
 {
@@ -37,28 +38,41 @@ namespace GT4SaveEditor
 
             UpdateCurrentCarStatus();
 
-            int garageCarCount = Save.GameData.Profile.Garage.GetCarCount();
-            for (var i = 0; i < garageCarCount; i++)
-            {
-                if (Save.GameData.Profile.Garage.Cars[i].IsSlotTaken)
-                {
-                    CarEntityViewModel model = CreateGarageCarModel(i, Save.GameData.Profile.Garage.Cars[i]);
-                    GarageCars.Add(model);
-                }
-            }
-
-            btn_Garage_AddCar.IsEnabled = garageCarCount < GarageScratch.MAX_CARS;
-            gb_Garage.Header = $"Garage Cars ({garageCarCount}/1000)";
+            var cars = Save.GameData.Profile.Garage.Cars;
+            for (int i = 0; i < cars.Length; i++)
+                if (cars[i].IsSlotTaken)
+                    GarageCars.Add(CreateGarageCarModel(i, cars[i]));
         }
 
         private void btn_EditCurrentCar_Click(object sender, RoutedEventArgs e)
         {
-            if (Save.GameData.Profile.Garage.RidingCarIndex != -1)
+            EditCar(Save.GameData.Profile.Garage.RidingCarIndex);
+        }
+
+        private void EditSelectedCar_Click(object sender, RoutedEventArgs e)
+        {
+            if (lv_GarageCars.SelectedItems.Count == 1 && lv_GarageCars.SelectedItem is CarEntityViewModel selected)
+                EditCar(selected.Index);
+            else
+                MessageBox.Show(this, "Select exactly one car in the garage.", "Edit car");
+        }
+
+        private void EditCar(int index)
+        {
+            var edit = GarageEdit.Open(Save, index, out string status);
+            if (edit == null)
             {
-                var view = new CarGarageEditorWindow(Save.GameData.Profile.Garage.CurrentCar, _gt4Database);
-                view.Owner = this;
-                view.ShowDialog();
+                string message = status == "No data"
+                    ? "This car has no stored tuning record. Drive it and save in the game first."
+                    : "The tuning record could not be verified. Check that both save files belong together, or drive this car and save in the game.";
+                MessageBox.Show(this, message, status, MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
+
+            var view = new CarGarageEditorWindow(edit.Car, _gt4Database) { Owner = this };
+            if (view.ShowDialog() == true && !edit.Apply())
+                MessageBox.Show(this, "Verification failed. The original car was left unchanged.", "Edit car",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private void mi_Garage_DeleteCar_Click(object sender, RoutedEventArgs e)
@@ -148,9 +162,9 @@ namespace GT4SaveEditor
                 }
             }
 
+            UpdateCurrentCarStatus();
             UpdateTitle();
         }
-
 
         private void btn_Garage_Wipe_Click(object sender, RoutedEventArgs e)
         {
@@ -180,6 +194,7 @@ namespace GT4SaveEditor
                 Label = label,
                 Color = new SolidColorBrush(col),
                 CarData = car,
+                Tuning = GarageEdit.Status(Save, index),
             };
 
             return model;
@@ -200,6 +215,7 @@ namespace GT4SaveEditor
             }
 
             int garageCarCount = Save.GameData.Profile.Garage.GetCarCount();
+            btn_Garage_AddCar.IsEnabled = garageCarCount < GarageScratch.MAX_CARS;
             gb_Garage.Header = $"Garage Cars ({garageCarCount}/1000)";
         }
     }

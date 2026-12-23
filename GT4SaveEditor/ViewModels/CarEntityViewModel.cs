@@ -28,6 +28,7 @@ namespace GT4SaveEditor.ViewModels
         public string Label { get; set; }
         public int Index { get; set; }
         public GarageScratchUnit CarData { get; set; }
+        public string Tuning { get; set; }
 
         public override string ToString()
         {

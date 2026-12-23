@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\THIRD-PARTY.txt" Link="THIRD-PARTY.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Resources\Databases\GT4_EU2560.sqlite">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

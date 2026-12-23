@@ -39,9 +39,9 @@
 
         <DockPanel Margin="0,62,0,0">
             <TabControl DockPanel.Dock="Top" TabStripPlacement= "Top" IsTabStop="False" Height="23" SelectionChanged="TabControl_SelectionChanged">
-                <TabItem Header="Sheet 1" />
-                <TabItem Header="Sheet 2" />
-                <TabItem Header="Sheet 3" />
+                <TabItem Header="Sheet A" />
+                <TabItem Header="Sheet B" />
+                <TabItem Header="Sheet C" />
             </TabControl>
             <Grid DockPanel.Dock="Bottom">
                 <GroupBox Header="Car Parts" Margin="10,0,0,0" HorizontalAlignment="Left" Width="341" Height="523" VerticalAlignment="Top">
@@ -74,7 +74,7 @@
                                 <xctk:IntegerUpDown Value="{Binding CurrentSheet.Brake}"/>
                                 <xctk:IntegerUpDown Value="{Binding CurrentSheet.BrakeController}"/>
                                 <xctk:IntegerUpDown Value="{Binding CurrentSheet.Chassis}"/>
-                                <xctk:IntegerUpDown Value="{Binding CurrentSheet.Engine}"/>
+                                <xctk:IntegerUpDown x:Name="EnginePart" Value="{Binding CurrentSheet.Engine}"/>
                                 <xctk:IntegerUpDown Value="{Binding CurrentSheet.Drivetrain}"/>
                                 <xctk:IntegerUpDown Value="{Binding CurrentSheet.Gear}"/>
                                 <xctk:IntegerUpDown Value="{Binding CurrentSheet.Suspension}"/>
@@ -328,8 +328,8 @@
                                     <Setter Property="Margin" Value="0,10,0,0"/>
                                 </Style>
                             </StackPanel.Resources>
-                            <xctk:ByteUpDown Value="{Binding CurrentSheet.LSDFrontParam1}"/>
-                            <xctk:ByteUpDown Value="{Binding CurrentSheet.GripMultiplier}"/>
+                            <xctk:ByteUpDown Value="{Binding CurrentSheet.NOSTorqueVolume}"/>
+                            <xctk:ByteUpDown Value="{Binding CurrentSheet.WeightMultiplier}"/>
                             <xctk:ByteUpDown Value="{Binding CurrentSheet.PowerMultiplier}"/>
                         </StackPanel>
                     </StackPanel>
@@ -376,5 +376,9 @@
 
             </Grid>
         </DockPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16">
+            <Button Width="100" Height="32" Click="Apply_Click" Content="Apply"/>
+            <Button Width="100" Height="32" Margin="8,0,0,0" IsCancel="True" Content="Cancel"/>
+        </StackPanel>
     </Grid>
 </Window>

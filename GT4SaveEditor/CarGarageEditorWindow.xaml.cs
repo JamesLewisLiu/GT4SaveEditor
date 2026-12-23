@@ -46,6 +46,7 @@ namespace GT4SaveEditor
             lb_CarName.Content = db.GetCarNameByCode(car.Sheets[0].CarCode.Code);
         }
 
+        private void Apply_Click(object sender, RoutedEventArgs e) => DialogResult = true;
         private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (e.Source is TabControl tabControl)
@@ -169,7 +170,8 @@ namespace GT4SaveEditor
             public byte TurboResponse2 { get => _current.Turbo_Response2; set => _current.Turbo_Response2 = value; }
 
             public byte PowerMultiplier { get => _current.PowerMultiplier; set { _current.PowerMultiplier = value; } }
-            public byte GripMultiplier { get => _current.WeightMultiplier; set { _current.WeightMultiplier = value; } }
+            public byte WeightMultiplier { get => _current.WeightMultiplier; set => _current.WeightMultiplier = value; }
+            public byte NOSTorqueVolume { get => _current.NOSTorqueVolume; set => _current.NOSTorqueVolume = value; }
 
         }
     }

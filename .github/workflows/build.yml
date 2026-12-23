@@ -23,6 +23,9 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
+      - name: Check garage compatibility and Windows car dialog
+        run: dotnet run --project Garage.Tests -c Release
+
       - name: Publish self-contained Windows x64 app
         run: dotnet publish GT4SaveEditor/GT4SaveEditor.csproj -c Release -r win-x64 --self-contained true -o publish
 

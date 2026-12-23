@@ -181,11 +181,11 @@
                         </TabItem>
                         <TabItem Header="Garage">
                             <Grid>
-                                <GroupBox Header="Current Car" Margin="10,10,0,0" HorizontalAlignment="Left" Width="374" Height="212" VerticalAlignment="Top">
+                                <GroupBox Header="Car tuning" Margin="10,10,0,0" HorizontalAlignment="Left" Width="374" Height="212" VerticalAlignment="Top">
                                     <Grid>
                                         <Label Name="lb_CurrentCarName" Content="N/A" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontWeight="Bold" Margin="10,10,10,131"/>
-                                        <Button Name="btn_EditCurrentCar" Margin="10,63,10,69" Content="Edit Car" Click="btn_EditCurrentCar_Click"/>
-                                        <Button Name="btn_EditCarStatus" IsEnabled="False" Margin="10,125,10,7" Content="Edit Car Status (Mileage, etc) - NOT IMPLEMENTED"/>
+                                        <Button Name="btn_EditCurrentCar" Margin="10,63,10,69" Content="Edit current car..." Click="btn_EditCurrentCar_Click"/>
+                                        <Button Margin="10,125,10,7" Content="Edit selected car..." Click="EditSelectedCar_Click"/>
                                     </Grid>
                                 </GroupBox>
                                 <GroupBox Header="Management" Margin="10,227,0,0" HorizontalAlignment="Left" Width="374" Height="271" VerticalAlignment="Top">
@@ -199,13 +199,14 @@
                                     <ListView Name="lv_GarageCars" ItemsSource="{Binding GarageCars}" SelectionMode="Multiple">
                                         <ListView.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem Header="Edit selected car..." Click="EditSelectedCar_Click"/>
                                                 <MenuItem Name="mi_Garage_DeleteCar" Header="Delete Car" Click="mi_Garage_DeleteCar_Click"/>
                                             </ContextMenu>
                                         </ListView.ContextMenu>
                                         <ListView.View>
                                             <GridView>
                                                 <GridViewColumn Header="ID" Width="40" DisplayMemberBinding="{Binding Index}" />
-                                                <GridViewColumn Header="Car Name" Width="270">
+                                                <GridViewColumn Header="Car Name" Width="235">
                                                     <GridViewColumn.CellTemplate>
                                                         <DataTemplate>
                                                             <StackPanel Orientation="Horizontal">
@@ -218,7 +219,7 @@
 
                                                 <GridViewColumn Header="Weight" Width="45" DisplayMemberBinding="{Binding CarData.ShowroomWeight}" />
                                                 <GridViewColumn Header="Power" Width="40" DisplayMemberBinding="{Binding CarData.ShowroomPowerPS}" />
-                                                <GridViewColumn Header="Has Data" Width="55" DisplayMemberBinding="{Binding CarData.GarageDataExists}" />
+                                                <GridViewColumn Header="Tuning" Width="85" DisplayMemberBinding="{Binding Tuning}" />
                                             </GridView>
                                         </ListView.View>
                                     </ListView>

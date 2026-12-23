@@ -26,17 +26,24 @@ The US and Japanese GT4 Online test versions are also supported. The Japanese re
 - [x] Editing Money
 - [x] Managing the Used Car Dealership (changing current week, toggling/untoggling available cars)
 - [x] Editing Game Settings
-- [x] Editing/Hybridding Current Car
-- [x] Garage Management (Somewhat, read section below)
+- [x] Editing current and verified parked cars (settings A/B/C, parts and condition)
+- [x] Garage management
 - [x] Event Progress Management
 - [x] Stats Editing
 - [x] Exporting saves to different regions
 - [ ] Buttons to quickly set overall progress
 
-## ⚠️ Important Notes
+## Editing parked cars
 
-Not all cars can be decrypted correctly, as the game uses shuffling during decryption of cars which involves non IEEE-754 compliant PS2 floating points that cannot be accurately replicated. Nothing can truly be done about it. 
+Back up both files together. In **Garage**, select one car and choose **Edit selected car**. Edit sheets A/B/C or condition, then **Apply** and **Save** to a separate directory. **Cancel** or closing the dialog discards the edit.
 
-Workaround is to ride the car you want to edit before doing so, as those are not encrypted.
+| Tuning | Meaning |
+| --- | --- |
+| Current | The active car in the main save. |
+| Ready | A parked record passed its checksum and matched the listed car. |
+| No data | No separate tuning record. Drive the car and save in-game first. |
+| Invalid / Mismatch | Editing is blocked. Check that both files came from the same save. If possible, drive the car and save again. |
 
-### ⚠️ It also implies that changing Clamping/Rounding settings within PCSX2 may corrupt the save or certain cars in the garage! Be aware! ⚠️ 
+The reader supports PS2-style arithmetic, emulator truncation and records from older PDTools. Keep your emulator settings unchanged. Real populated saves still need in-game testing; Online parked-car support is experimental. Converting between retail and Online still clears parked tuning in the converted copy.
+
+See [garage compatibility and validation](GARAGE.md) for the test procedure and remaining checks.

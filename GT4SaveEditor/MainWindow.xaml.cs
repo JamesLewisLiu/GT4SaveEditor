@@ -126,7 +126,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (GT4Save.IsGT4Online(region.Type) != GT4Save.IsGT4Online(Save.Type))
         {
             if (MessageBox.Show($"You are trying to convert from/to GT4<->GT4O.\n" +
-                $"Since the garage file cannot be decrypted correctly (thank PS2 floats), all car data (tuning) will need to be deleted from the new save.\n\nProceed?", "Hmm",
+                "Retail and Online use different car layouts. This conversion clears parked-car tuning in the new save.\n\nProceed?", "Convert save",
                 MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes)
                 return;
         }
@@ -262,7 +262,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     File.WriteAllBytes(decPath, saveBuffer.ToArray());
                     MessageBox.Show($"Save successfully decrypted to '{decPath}'.\n\n\n" +
                         "Important Notes!\n" +
-                        "- The garage file cannot be decrypted as it depends on shuffled crypto which might differ between hardware.\n\n" +
+                        "- This export excludes the garage file. Use the Garage tab to edit cars.\n\n" +
                         "- When re-encrypting, keep the original file in the directory and keep all file names including decrypted files identical.\n\n" +
                         "- Do not remove or append bytes to the decrypted file.", 
                         "Success", MessageBoxButton.OK, MessageBoxImage.Information);
